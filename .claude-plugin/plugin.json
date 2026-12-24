@@ -1,0 +1,1 @@
+{ "name": "sandworm", "version": "0.1.0", "description": "Grit, a little desert sandworm buddy that surfaces while Claude works and chimes in now and then", "types": "./types/index.d.ts" }

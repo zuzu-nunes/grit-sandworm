@@ -1,0 +1,5 @@
+{
+  "name": "grit-sandworm",
+  "owner": { "name": "zuzu-nunes" },
+  "plugins": [{ "name": "sandworm", "source": "./", "description": "Grit, a little desert sandworm buddy for Claude Code" }]
+}
