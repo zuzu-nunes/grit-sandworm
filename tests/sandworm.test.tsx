@@ -35,7 +35,7 @@ test('the worm hides in the sand, then surfaces while Claude works', async ($, o
 
   await $.prompt.submit({ text: 'fix the login bug' } as any)
   ui = await $.ui.mount(BESIDE as any)
-  expect(await ui.find({ type: 'Text', text: /_\.-''''/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /\(   \)/ })).toBeTruthy()
   await ui.unmount()
 })
 
