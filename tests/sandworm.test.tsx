@@ -106,7 +106,7 @@ test('/grit explains the size Grit is drawn at', async ($, on) => {
   const before = await $.command.run({ command: 'grit', args: '' } as any)
   expect(JSON.stringify(before)).toMatch(/fullscreen/)
 
-  const ui = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, floatRows: 8 } } as any)
+  const ui = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, floatRows: 7 } } as any)
   await ui.unmount()
   const after = await $.command.run({ command: 'grit', args: '' } as any)
   expect(JSON.stringify(after)).toMatch(/medium/)
