@@ -100,6 +100,70 @@ const SPRITES: Record<Mood, string[][]> = {
   ]
 }
 
+// A medium worm (17 wide, up to 6 tall) for when the big one doesn't fit.
+const SMALL_WIDTH = 17
+const SMALL_TALLEST = 6
+const SMALL: Record<Mood, string[][]> = {
+  "idle": [
+    [
+      "~-~-~(_____)~-~-~"
+    ],
+    [
+      "-~-~-(_____)-~-~-"
+    ],
+    [
+      "        .        ",
+      "~-~-~(_____)~-~-~"
+    ],
+    [
+      "-~-~-(_____)-~-~-"
+    ]
+  ],
+  "working": [
+    [
+      "   .'\\ \\|/ /'.   ",
+      "  | -- ( ) -- |  ",
+      "   './ /|\\ \\.'   ",
+      "    |=======|    ",
+      "~~~~|=======|~~~~"
+    ],
+    [
+      "   .'\\\\ | //'.   ",
+      "  | --- * --- |  ",
+      "   '.// | \\\\.'   ",
+      "    |=======|    ",
+      "~~~~|=======|~~~~"
+    ]
+  ],
+  "done": [
+    [
+      "      \\ | /      ",
+      "   .'\\ \\|/ /'.   ",
+      "  | -- ( ) -- |  ",
+      "   './ /|\\ \\.'   ",
+      "    |=======|    ",
+      "~~~~|=======|~~~~"
+    ],
+    [
+      "      / | \\      ",
+      "   .'\\ \\|/ /'.   ",
+      "  | -- ( ) -- |  ",
+      "   './ /|\\ \\.'   ",
+      "    |=======|    ",
+      "~*~~|=======|~~*~"
+    ]
+  ],
+  "error": [
+    [
+      "   .'\\ \\|/ /'.   ",
+      "~~~/~~~~~~~~~\\~~~"
+    ],
+    [
+      "~~~~~\\_____/~~~~~"
+    ]
+  ]
+}
+
 // One-line versions, drawn above the prompt when there's no room beside it.
 const MINI: Record<Mood, string[]> = {
   idle: ['~-~-(_)-~-~', '-~-~-~-~-~-'],
@@ -127,10 +191,15 @@ export const register: Register = on => {
   let lineTimer: { cancel(): void } | null = null
   let besideAt = 0 // when the worm was last drawn beside the prompt
   let isWatched = false // a person is looking at this session
+  // What the room beside the prompt looked like last, for /grit.
+  let room: { rows: number; columns: number; size: string } | null = null
 
   on('session.start', async ($, e, next) => {
     // Background runs (claude -p, scheduled jobs) have nobody to talk to.
     isWatched = e.isInteractive
+    if (isWatched) {
+      await $.command.register({ name: 'grit', description: 'Check on Grit the sandworm: why he is big, medium or small' })
+    }
     await update($, mood, () => 'idle' as Mood)
     await update($, line, () => null)
 
@@ -238,20 +307,42 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('command.run', { command: 'grit' }, async $ => {
+    const ago = (await $.clock.now()) - besideAt
+    if (!room) {
+      return {
+        text:
+          "Grit can't rise beside your message box: that spot only exists in fullscreen mode. " +
+          'Type /tui fullscreen to turn it on. Until then he shows as the small one-line worm above the message box.',
+      }
+    }
+    const why =
+      room.size === 'big'
+        ? 'He fits at full size.'
+        : room.size === 'medium'
+          ? `He needs ${TALLEST} empty rows and ${WIDTH} columns for full size; there are ${room.rows} rows and ${room.columns} columns, so he's medium. A taller terminal window makes him big.`
+          : `There are only ${room.rows} rows and ${room.columns} columns of room, so he shows as the one-line worm. Make the terminal window taller or wider.`
+    return { text: `Grit is ${room.size}${ago > 10_000 ? ' (last checked a little while ago)' : ''}. ${why}` }
+  })
+
   // The worm itself: it rises from the right edge of the prompt, over the
   // chat. The cell takes no width; the worm floats above it. Blank cells of
   // the sprite let the chat show through.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if (e.props.floatRows < TALLEST || e.props.floatColumns < WIDTH) return next(e)
+    const { floatRows, floatColumns } = e.props
+    const isBig = floatRows >= TALLEST && floatColumns >= WIDTH
+    const isMedium = !isBig && floatRows >= SMALL_TALLEST && floatColumns >= SMALL_WIDTH
+    room = { rows: floatRows, columns: floatColumns, size: isBig ? 'big' : isMedium ? 'medium' : 'small' }
+    if (!isBig && !isMedium) return next(e)
     besideAt = await $.clock.now()
     const { Box, Text } = $.ui.resolve(e)
     const m = await read($, mood)
-    const frames = SPRITES[m]
+    const frames = (isBig ? SPRITES : SMALL)[m]
     const rows = frames[(await read($, frame)) % frames.length] ?? frames[0]!
 
     return (
       <Box width={0}>
-        <Box position="absolute" anchor="above" right={0} flexDirection="column" width={WIDTH}>
+        <Box position="absolute" anchor="above" right={0} flexDirection="column" width={isBig ? WIDTH : SMALL_WIDTH}>
           {rows.map(row => (
             <Text color={SAND} dimColor={m === 'idle'}>
               {row}

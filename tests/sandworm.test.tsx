@@ -18,10 +18,11 @@ const ABOVE = {
 
 const stand = (on: any) => {
   mock.clock(on)
+  on('command.register', () => ({ value: { command: 'grit' } }))
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }))
-  on('model.complete', () => ({ value: { isAnswered: true, text: 'the dunes approve', usage: {} } }))
+  on('model.complete', () => ({ value: { isAnswered: true, text: 'the dunes approve', usage: {} } } as any))
 }
 
 test('the worm hides in the sand, then surfaces while Claude works', async ($, on) => {
@@ -71,7 +72,7 @@ test('in a background run, nobody is watching, so Grit asks the model nothing', 
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }))
-  on('model.complete', () => { asked += 1; return { value: { isAnswered: true, text: 'hi', usage: {} } } })
+  on('model.complete', () => { asked += 1; return { value: { isAnswered: true, text: 'hi', usage: {} } } as any })
 
   await $.session.start({ cwd: '/', surface: null, isInteractive: false } as any)
   await $.prompt.submit({ text: 'hi' } as any)
@@ -87,8 +88,9 @@ test('with someone watching, Grit writes a line after a turn', async ($, on) => 
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }))
-  on('model.complete', () => { asked += 1; return { value: { isAnswered: true, text: 'hi', usage: {} } } })
+  on('model.complete', () => { asked += 1; return { value: { isAnswered: true, text: 'hi', usage: {} } } as any })
 
+  on('command.register', () => ({ value: { command: 'grit' } }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.advance(100_000)
   await $.prompt.submit({ text: 'hi' } as any)
@@ -96,4 +98,16 @@ test('with someone watching, Grit writes a line after a turn', async ($, on) => 
   await clock.advance(1000)
 
   expect(asked).toBe(1)
+})
+
+test('/grit explains the size Grit is drawn at', async ($, on) => {
+  stand(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const before = await $.command.run({ command: 'grit', args: '' } as any)
+  expect(JSON.stringify(before)).toMatch(/fullscreen/)
+
+  const ui = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, floatRows: 8 } } as any)
+  await ui.unmount()
+  const after = await $.command.run({ command: 'grit', args: '' } as any)
+  expect(JSON.stringify(after)).toMatch(/medium/)
 })
